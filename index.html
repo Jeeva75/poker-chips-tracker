@@ -7,14 +7,13 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="theme-felt">
-  <!-- Confetti Canvas for Winner Celebration -->
   <canvas id="confettiCanvas" class="confetti-canvas hidden"></canvas>
 
   <div class="app-container">
     <header class="top-bar">
       <div>
         <h1>Poker Chips Table</h1>
-        <p class="subtitle">2–10 players • 1000 starting coins • Anytime Refill</p>
+        <p class="subtitle">2–10 players • 1000 starting coins • SB 10 / BB 20</p>
       </div>
       <div class="theme-switcher">
         <label for="themeSelect">Theme</label>
@@ -33,17 +32,6 @@
         Oru slot-la name set pannadhum lock aagidum. Already edutha name/slot-ah thirumba select panna mudiyadhu.
       </p>
 
-      <div class="blind-config">
-        <label>
-          Small Blind (SB)
-          <input type="number" id="sbInput" value="10" min="1" step="1" />
-        </label>
-        <label>
-          Big Blind (BB)
-          <input type="number" id="bbInput" value="20" min="2" step="1" />
-        </label>
-      </div>
-
       <div id="slotsGrid" class="slots-grid"></div>
 
       <div class="setup-actions">
@@ -55,14 +43,18 @@
     <!-- Game Screen -->
     <section id="gameScreen" class="hidden">
       <div class="table-banner card">
+        <div class="round-box">
+          <span class="label">Round</span>
+          <strong id="roundNumberBadge" class="round-value">Round 1</strong>
+        </div>
         <div class="pot-box">
           <span class="label">Total Pot</span>
           <strong id="potAmount" class="pot-value">0</strong>
         </div>
         <div class="stage-box">
-          <span class="label">Betting Round</span>
-          <strong id="stageBadge" class="stage-badge">Round 1/4 • Pre-Flop</strong>
-          <small id="stageHint">2 hole cards dealt • Blinds posted</small>
+          <span class="label">Betting</span>
+          <strong id="stageBadge" class="stage-badge">Betting 1/4 • Pre-Flop</strong>
+          <small id="stageHint">2 hole cards dealt</small>
         </div>
         <div class="turn-box">
           <span class="label">Current Turn</span>
@@ -70,7 +62,8 @@
           <small id="currentBetInfo">Current Bet: 0</small>
         </div>
         <div class="banner-actions">
-          <button id="resetTableBtn" class="btn btn-danger-outline">Reset Table</button>
+          <button id="addNewPlayerBtn" class="btn btn-outline">+ Add Player</button>
+          <button id="resetRoundBtn" class="btn btn-danger-outline">Reset Round</button>
         </div>
       </div>
 
@@ -114,7 +107,6 @@
   <!-- 2nd Page Popup: Winner Selection & Celebration Modal -->
   <div id="winnerModal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <!-- Step 1: Select Winner -->
       <div id="winnerSelectStep">
         <div class="modal-header">
           <span class="modal-tag">BETTING COMPLETE • SHOWDOWN</span>
@@ -133,14 +125,13 @@
         </div>
       </div>
 
-      <!-- Step 2: Winner Celebration Blast -->
       <div id="winnerCelebrateStep" class="celebrate-box hidden">
         <div class="trophy-icon">🏆</div>
         <span class="modal-tag">CONGRATULATIONS</span>
         <h2 id="winnerAnnouncementTitle" class="winner-banner-text">PLAYER IS THE WINNER!</h2>
         <p id="winnerWonCoinsText" class="winner-coins-sub">+0 Coins added to balance</p>
         <p id="winnerWinCountText" class="hint">Total Wins: 1</p>
-        <p class="hint">Next round starting shortly...</p>
+        <p class="hint">Starting next round...</p>
         <button id="nextRoundNowBtn" class="btn btn-primary btn-full" style="margin-top: 16px;">
           Start Next Round Now
         </button>
@@ -154,9 +145,7 @@
       <div class="modal-header">
         <span class="modal-tag">COINS REFILL CONFIRMATION</span>
         <h2>Confirm Refill?</h2>
-        <p id="refillConfirmMessage" class="confirm-msg">
-          Are you sure you want to refill +1000 coins?
-        </p>
+        <p id="refillConfirmMessage" class="confirm-msg"></p>
       </div>
       <div class="confirm-actions">
         <button id="cancelRefillBtn" class="btn btn-secondary">Cancel</button>
@@ -171,9 +160,7 @@
       <div class="modal-header">
         <span class="modal-tag">LEAVE TABLE CONFIRMATION</span>
         <h2>Leave Table?</h2>
-        <p id="leaveConfirmMessage" class="confirm-msg">
-          Are you sure you want to leave the table?
-        </p>
+        <p id="leaveConfirmMessage" class="confirm-msg"></p>
       </div>
       <div class="confirm-actions">
         <button id="cancelLeaveBtn" class="btn btn-secondary">Cancel</button>
@@ -182,7 +169,7 @@
     </div>
   </div>
 
-  <!-- Leave Table Rule Warning Popup (With Player Name) -->
+  <!-- Leave Table Rule Warning Popup -->
   <div id="leaveRuleModal" class="modal-backdrop hidden">
     <div class="modal-card modal-sm">
       <div class="modal-header">
@@ -192,6 +179,57 @@
       </div>
       <div class="confirm-actions">
         <button id="closeLeaveRuleBtn" class="btn btn-primary btn-full">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Current Round Confirmation Modal -->
+  <div id="resetRoundModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <span class="modal-tag">ROUND RESET CONFIRMATION</span>
+        <h2 id="resetRoundTitle">Reset Round?</h2>
+        <p id="resetRoundMessage" class="confirm-msg"></p>
+      </div>
+      <div class="confirm-actions">
+        <button id="cancelResetRoundBtn" class="btn btn-secondary">Cancel</button>
+        <button id="approveResetRoundBtn" class="btn btn-leave-confirm">Yes, Reset This Round</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add New Player Modal (Round Start / Between Rounds) -->
+  <div id="addPlayerModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <span class="modal-tag">ADD NEW PLAYER • 1000 COINS</span>
+        <h2>Add New Player</h2>
+        <p id="addPlayerConfirmInfo" class="confirm-msg">
+          Confirm adding a new player with <strong>1000 starting coins</strong>. Enter player name:
+        </p>
+      </div>
+      <div class="new-player-input-wrap">
+        <input type="text" id="newPlayerNameInput" placeholder="Enter new player name..." />
+      </div>
+      <div class="confirm-actions">
+        <button id="cancelAddPlayerBtn" class="btn btn-secondary">Cancel</button>
+        <button id="confirmAddPlayerBtn" class="btn btn-primary">Confirm & Add Player</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wait For Round Popup (When Mid-Round Add Player Clicked) -->
+  <div id="waitRoundModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <span class="modal-tag">ROUND IN PROGRESS</span>
+        <h2>Wait for the Round</h2>
+        <p class="confirm-msg">
+          Game round ippo poitu irukku. Indha round mudinju <strong>next round start aagumbodhu</strong> new player-ah add pannikalam.
+        </p>
+      </div>
+      <div class="confirm-actions">
+        <button id="closeWaitRoundBtn" class="btn btn-primary btn-full">Okay, Wait for Round</button>
       </div>
     </div>
   </div>
