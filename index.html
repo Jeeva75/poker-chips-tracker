@@ -13,7 +13,7 @@
     <header class="top-bar">
       <div>
         <h1>Poker Chips Table</h1>
-        <p class="subtitle">2–10 players • 1000 starting coins • SB 10 / BB 20</p>
+        <p class="subtitle">2–10 players • 1000 starting coins • Anytime Refill</p>
       </div>
       <div class="theme-switcher">
         <label for="themeSelect">Theme</label>
@@ -21,6 +21,9 @@
           <option value="theme-felt">Emerald Felt</option>
           <option value="theme-dark">Dark Casino</option>
           <option value="theme-light">Clean Light</option>
+          <option value="theme-crimson">Royal Crimson</option>
+          <option value="theme-ocean">Midnight Ocean</option>
+          <option value="theme-gold">Sunset Gold</option>
         </select>
       </div>
     </header>
@@ -54,7 +57,7 @@
         <div class="stage-box">
           <span class="label">Betting</span>
           <strong id="stageBadge" class="stage-badge">Betting 1/4 • Pre-Flop</strong>
-          <small id="stageHint">2 hole cards dealt</small>
+          <small id="stageHint">2 hole cards dealt • SB &amp; BB place bets</small>
         </div>
         <div class="turn-box">
           <span class="label">Current Turn</span>
@@ -198,7 +201,7 @@
     </div>
   </div>
 
-  <!-- Add New Player Modal (Round Start / Between Rounds) -->
+  <!-- Add New Player Modal -->
   <div id="addPlayerModal" class="modal-backdrop hidden">
     <div class="modal-card modal-sm">
       <div class="modal-header">
@@ -213,12 +216,12 @@
       </div>
       <div class="confirm-actions">
         <button id="cancelAddPlayerBtn" class="btn btn-secondary">Cancel</button>
-        <button id="confirmAddPlayerBtn" class="btn btn-primary">Confirm & Add Player</button>
+        <button id="confirmAddPlayerBtn" class="btn btn-primary">Confirm &amp; Add Player</button>
       </div>
     </div>
   </div>
 
-  <!-- Wait For Round Popup (When Mid-Round Add Player Clicked) -->
+  <!-- Wait For Round Popup -->
   <div id="waitRoundModal" class="modal-backdrop hidden">
     <div class="modal-card modal-sm">
       <div class="modal-header">
