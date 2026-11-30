@@ -33,6 +33,39 @@ body.theme-light {
   --border: rgba(17, 24, 39, 0.14);
 }
 
+body.theme-crimson {
+  --bg: #2a0b12;
+  --surface: #42121d;
+  --surface-2: #591827;
+  --text: #fff5f7;
+  --muted: #e5b8c2;
+  --accent: #fbbf24;
+  --accent-text: #1f1305;
+  --border: rgba(255, 255, 255, 0.14);
+}
+
+body.theme-ocean {
+  --bg: #082032;
+  --surface: #0f324d;
+  --surface-2: #164469;
+  --text: #f0f9ff;
+  --muted: #bae6fd;
+  --accent: #38bdf8;
+  --accent-text: #062033;
+  --border: rgba(255, 255, 255, 0.14);
+}
+
+body.theme-gold {
+  --bg: #231908;
+  --surface: #36260d;
+  --surface-2: #4a3412;
+  --text: #fefce8;
+  --muted: #fde68a;
+  --accent: #facc15;
+  --accent-text: #1c1404;
+  --border: rgba(250, 204, 21, 0.18);
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
