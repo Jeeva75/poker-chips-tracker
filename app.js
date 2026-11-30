@@ -4,6 +4,13 @@ const REFILL_AMOUNT = 1000;
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 10;
 
+const BETTING_STAGES = [
+  { name: "Pre-Flop (1/4)", hint: "2 hole cards dealt • Blinds active" },
+  { name: "Flop (2/4)", hint: "Open first 3 community cards" },
+  { name: "Turn (3/4)", hint: "Open 4th community card" },
+  { name: "River (4/4)", hint: "Open 5th card • Final betting round" }
+];
+
 const state = {
   slotCount: 4,
   slots: Array.from({ length: 10 }, (_, idx) => ({
@@ -20,6 +27,9 @@ const state = {
   sbIndex: 0,
   bbIndex: 1,
   turnIndex: 0,
+  stageIndex: 0,
+  handCompleted: false,
+  selectedWinnerId: null,
   logs: []
 };
 
@@ -33,12 +43,15 @@ const el = {
   sbInput: document.getElementById("sbInput"),
   bbInput: document.getElementById("bbInput"),
   potAmount: document.getElementById("potAmount"),
+  stageBadge: document.getElementById("stageBadge"),
+  stageHint: document.getElementById("stageHint"),
   currentTurnName: document.getElementById("currentTurnName"),
   currentBetInfo: document.getElementById("currentBetInfo"),
   peekBlindBtn: document.getElementById("peekBlindBtn"),
   privateBlindBox: document.getElementById("privateBlindBox"),
   resetTableBtn: document.getElementById("resetTableBtn"),
   playersBoard: document.getElementById("playersBoard"),
+  controlsCard: document.getElementById("controlsCard"),
   controlPlayerName: document.getElementById("controlPlayerName"),
   foldBtn: document.getElementById("foldBtn"),
   checkBtn: document.getElementById("checkBtn"),
@@ -49,14 +62,17 @@ const el = {
   raiseBtn: document.getElementById("raiseBtn"),
   minRaiseHint: document.getElementById("minRaiseHint"),
   refillBtn: document.getElementById("refillBtn"),
-  winnerSelect: document.getElementById("winnerSelect"),
-  awardPotBtn: document.getElementById("awardPotBtn"),
-  actionLog: document.getElementById("actionLog")
+  manualShowdownBtn: document.getElementById("manualShowdownBtn"),
+  actionLog: document.getElementById("actionLog"),
+  winnerModal: document.getElementById("winnerModal"),
+  modalPotAmount: document.getElementById("modalPotAmount"),
+  winnerChoices: document.getElementById("winnerChoices"),
+  confirmWinnerBtn: document.getElementById("confirmWinnerBtn")
 };
 
 function logAction(text) {
   state.logs.unshift(text);
-  if (state.logs.length > 30) state.logs.pop();
+  if (state.logs.length > 35) state.logs.pop();
   renderLog();
 }
 
@@ -153,16 +169,65 @@ function postBlind(playerIdx, amount) {
   return paid;
 }
 
+function openWinnerModal() {
+  state.handCompleted = true;
+  state.selectedWinnerId = null;
+  el.confirmWinnerBtn.disabled = true;
+  el.modalPotAmount.textContent = state.pot;
+
+  const eligiblePlayers = state.players.filter((p) => !p.folded);
+  const candidates = eligiblePlayers.length > 0 ? eligiblePlayers : state.players;
+
+  el.winnerChoices.innerHTML = candidates
+    .map(
+      (p) => `
+      <button type="button" class="winner-choice-btn" data-player-id="${p.id}">
+        <span>Player ${p.slotNumber}: ${p.name}</span>
+        <small>Current Coins: ${p.coins}</small>
+      </button>
+    `
+    )
+    .join("");
+
+  el.winnerChoices.querySelectorAll(".winner-choice-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      el.winnerChoices
+        .querySelectorAll(".winner-choice-btn")
+        .forEach((b) => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      state.selectedWinnerId = btn.dataset.playerId;
+      el.confirmWinnerBtn.disabled = false;
+    });
+  });
+
+  if (candidates.length === 1) {
+    const onlyBtn = el.winnerChoices.querySelector(".winner-choice-btn");
+    if (onlyBtn) onlyBtn.click();
+  }
+
+  el.winnerModal.classList.remove("hidden");
+  renderGame();
+}
+
+function closeWinnerModal() {
+  el.winnerModal.classList.add("hidden");
+}
+
 function startHand(isFirstHand = false) {
+  closeWinnerModal();
   state.pot = 0;
   state.currentBet = 0;
   state.minRaiseIncrement = state.bbAmount;
+  state.stageIndex = 0;
+  state.handCompleted = false;
+  state.selectedWinnerId = null;
   el.privateBlindBox.classList.add("hidden");
 
   state.players.forEach((p) => {
     p.folded = p.coins === 0;
     p.allIn = p.coins === 0;
     p.roundBet = 0;
+    p.actedThisStreet = false;
   });
 
   const activeCount = state.players.filter((p) => !p.folded).length;
@@ -185,30 +250,97 @@ function startHand(isFirstHand = false) {
 
   state.turnIndex = nextIndex(state.bbIndex, (p) => !p.folded && !p.allIn);
   if (state.turnIndex === -1) {
-    state.turnIndex = nextIndex(state.bbIndex, (p) => !p.folded);
+    openWinnerModal();
+    return;
   }
 
   logAction(
-    `New hand started. Blinds posted (SB: ${sbPaid}, BB: ${bbPaid} — identity private).`
+    `New hand started (${BETTING_STAGES[0].name}). Blinds posted (SB: ${sbPaid}, BB: ${bbPaid}).`
   );
+  renderGame();
+}
+
+function isBettingStreetComplete() {
+  const contenders = state.players.filter((p) => !p.folded && !p.allIn);
+  if (contenders.length === 0) return true;
+  return contenders.every((p) => p.actedThisStreet && p.roundBet === state.currentBet);
+}
+
+function moveToNextBettingStage() {
+  if (state.stageIndex >= BETTING_STAGES.length - 1) {
+    logAction("5th card (River) betting mudinjiduchu! Winner popup open aagudhu.");
+    openWinnerModal();
+    return;
+  }
+
+  state.stageIndex += 1;
+  state.currentBet = 0;
+  state.minRaiseIncrement = state.bbAmount;
+
+  state.players.forEach((p) => {
+    p.roundBet = 0;
+    p.actedThisStreet = false;
+  });
+
+  const canActPlayers = state.players.filter((p) => !p.folded && !p.allIn);
+  if (canActPlayers.length <= 1) {
+    logAction(`${BETTING_STAGES[state.stageIndex].name} — remaining players all-in. Moving to winner popup.`);
+    openWinnerModal();
+    return;
+  }
+
+  const firstPostFlopTurn = nextIndex(state.sbIndex - 1, (p) => !p.folded && !p.allIn);
+  state.turnIndex = firstPostFlopTurn !== -1 ? firstPostFlopTurn : 0;
+
+  logAction(`Next round: ${BETTING_STAGES[state.stageIndex].name} (${BETTING_STAGES[state.stageIndex].hint}).`);
+  renderGame();
+}
+
+function advanceTurn() {
+  el.privateBlindBox.classList.add("hidden");
+
+  const remaining = state.players.filter((p) => !p.folded);
+  if (remaining.length <= 1) {
+    logAction(`${remaining[0]?.name || "Player"} won by fold! Winner popup open aagudhu.`);
+    openWinnerModal();
+    return;
+  }
+
+  if (isBettingStreetComplete()) {
+    moveToNextBettingStage();
+    return;
+  }
+
+  const next = nextIndex(state.turnIndex, (p) => !p.folded && !p.allIn);
+  if (next === -1) {
+    moveToNextBettingStage();
+    return;
+  }
+
+  state.turnIndex = next;
   renderGame();
 }
 
 function renderGame() {
   el.potAmount.textContent = state.pot;
-  const activePlayer = state.players[state.turnIndex];
+  const stage = BETTING_STAGES[state.stageIndex] || BETTING_STAGES[0];
+  el.stageBadge.textContent = stage.name;
+  el.stageHint.textContent = stage.hint;
 
-  el.currentTurnName.textContent = activePlayer
-    ? `Player ${activePlayer.slotNumber}: ${activePlayer.name}`
-    : "No active turn";
+  const activePlayer = state.players[state.turnIndex];
+  el.currentTurnName.textContent =
+    !state.handCompleted && activePlayer
+      ? `Player ${activePlayer.slotNumber}: ${activePlayer.name}`
+      : "Betting Paused (Select Winner)";
   el.currentBetInfo.textContent = `Current Bet to Match: ${state.currentBet}`;
-  el.controlPlayerName.textContent = activePlayer
-    ? `Player ${activePlayer.slotNumber}: ${activePlayer.name}`
-    : "-";
+  el.controlPlayerName.textContent =
+    !state.handCompleted && activePlayer
+      ? `Player ${activePlayer.slotNumber}: ${activePlayer.name}`
+      : "-";
 
   el.playersBoard.innerHTML = state.players
     .map((p, idx) => {
-      const isTurn = idx === state.turnIndex && !p.folded;
+      const isTurn = !state.handCompleted && idx === state.turnIndex && !p.folded;
       return `
         <div class="player-tile ${isTurn ? "active-turn" : ""} ${p.folded ? "folded" : ""}">
           <div class="player-name">P${p.slotNumber}: ${p.name}</div>
@@ -221,12 +353,10 @@ function renderGame() {
     })
     .join("");
 
-  el.winnerSelect.innerHTML = state.players
-    .map((p) => `<option value="${p.id}">Player ${p.slotNumber}: ${p.name} (Coins: ${p.coins})</option>`)
-    .join("");
-
-  if (!activePlayer || activePlayer.folded || activePlayer.allIn) {
-    [el.foldBtn, el.checkBtn, el.callBtn, el.allInBtn, el.raiseBtn].forEach((b) => (b.disabled = true));
+  if (state.handCompleted || !activePlayer || activePlayer.folded || activePlayer.allIn) {
+    [el.foldBtn, el.checkBtn, el.callBtn, el.allInBtn, el.raiseBtn, el.raiseRange, el.raiseInput].forEach(
+      (b) => (b.disabled = true)
+    );
     el.refillBtn.disabled = true;
     return;
   }
@@ -270,19 +400,6 @@ function renderGame() {
     : `Refill locked (Coins must be \u2264 ${REFILL_THRESHOLD})`;
 }
 
-function advanceTurn() {
-  const remaining = state.players.filter((p) => !p.folded);
-  if (remaining.length === 1) {
-    logAction(`${remaining[0].name} is the last player standing. Select winner to award pot.`);
-  }
-  const next = nextIndex(state.turnIndex, (p) => !p.folded && !p.allIn);
-  if (next !== -1) {
-    state.turnIndex = next;
-  }
-  el.privateBlindBox.classList.add("hidden");
-  renderGame();
-}
-
 el.addSlotBtn.addEventListener("click", () => {
   if (state.slotCount < MAX_PLAYERS) {
     state.slotCount++;
@@ -306,7 +423,8 @@ el.startGameBtn.addEventListener("click", () => {
       coins: STARTING_COINS,
       roundBet: 0,
       folded: false,
-      allIn: false
+      allIn: false,
+      actedThisStreet: false
     }));
 
   if (chosen.length < MIN_PLAYERS) return;
@@ -318,7 +436,7 @@ el.startGameBtn.addEventListener("click", () => {
 
 el.peekBlindBtn.addEventListener("click", () => {
   const p = state.players[state.turnIndex];
-  if (!p) return;
+  if (!p || state.handCompleted) return;
   const idx = state.turnIndex;
   let roleText = "You are neither Small Blind nor Big Blind this hand.";
   if (idx === state.sbIndex && idx === state.bbIndex) {
@@ -335,12 +453,14 @@ el.peekBlindBtn.addEventListener("click", () => {
 el.foldBtn.addEventListener("click", () => {
   const p = state.players[state.turnIndex];
   p.folded = true;
+  p.actedThisStreet = true;
   logAction(`${p.name} folded.`);
   advanceTurn();
 });
 
 el.checkBtn.addEventListener("click", () => {
   const p = state.players[state.turnIndex];
+  p.actedThisStreet = true;
   logAction(`${p.name} checked.`);
   advanceTurn();
 });
@@ -352,6 +472,7 @@ el.callBtn.addEventListener("click", () => {
   p.coins -= paid;
   p.roundBet += paid;
   state.pot += paid;
+  p.actedThisStreet = true;
   if (p.coins === 0) p.allIn = true;
   logAction(`${p.name} called ${paid}.`);
   advanceTurn();
@@ -364,12 +485,19 @@ el.allInBtn.addEventListener("click", () => {
   p.roundBet += allInAmount;
   state.pot += allInAmount;
   p.allIn = true;
+  p.actedThisStreet = true;
+
   if (p.roundBet > state.currentBet) {
     const increase = p.roundBet - state.currentBet;
     if (increase >= state.minRaiseIncrement) {
       state.minRaiseIncrement = increase;
     }
     state.currentBet = p.roundBet;
+    state.players.forEach((other) => {
+      if (other.id !== p.id && !other.folded && !other.allIn) {
+        other.actedThisStreet = false;
+      }
+    });
   }
   logAction(`${p.name} went ALL-IN with ${allInAmount}!`);
   advanceTurn();
@@ -396,11 +524,20 @@ el.raiseBtn.addEventListener("click", () => {
   p.coins -= added;
   p.roundBet = targetTotal;
   state.pot += added;
+  p.actedThisStreet = true;
+
   if (raiseDiff >= state.minRaiseIncrement) {
     state.minRaiseIncrement = raiseDiff;
   }
   state.currentBet = targetTotal;
   if (p.coins === 0) p.allIn = true;
+
+  state.players.forEach((other) => {
+    if (other.id !== p.id && !other.folded && !other.allIn) {
+      other.actedThisStreet = false;
+    }
+  });
+
   logAction(`${p.name} raised to total bet ${targetTotal} (+${added}).`);
   advanceTurn();
 });
@@ -415,17 +552,22 @@ el.refillBtn.addEventListener("click", () => {
   renderGame();
 });
 
-el.awardPotBtn.addEventListener("click", () => {
-  const winnerId = el.winnerSelect.value;
-  const winner = state.players.find((p) => p.id === winnerId);
+el.manualShowdownBtn.addEventListener("click", () => {
+  openWinnerModal();
+});
+
+el.confirmWinnerBtn.addEventListener("click", () => {
+  if (!state.selectedWinnerId) return;
+  const winner = state.players.find((p) => p.id === state.selectedWinnerId);
   if (!winner) return;
   const wonAmount = state.pot;
   winner.coins += wonAmount;
-  logAction(`${winner.name} won Pot of ${wonAmount} coins!`);
+  logAction(`🏆 ${winner.name} won Pot of ${wonAmount} coins!`);
   startHand(false);
 });
 
 el.resetTableBtn.addEventListener("click", () => {
+  closeWinnerModal();
   state.pot = 0;
   state.currentBet = 0;
   state.logs = [];
