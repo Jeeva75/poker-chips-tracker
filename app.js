@@ -1,5 +1,4 @@
 const STARTING_COINS = 1000;
-const REFILL_THRESHOLD = 50;
 const REFILL_AMOUNT = 1000;
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 10;
@@ -30,6 +29,8 @@ const state = {
   stageIndex: 0,
   handCompleted: false,
   selectedWinnerId: null,
+  pendingRefillPlayerId: null,
+  nextRoundTimer: null,
   logs: []
 };
 
@@ -62,11 +63,86 @@ const el = {
   manualShowdownBtn: document.getElementById("manualShowdownBtn"),
   actionLog: document.getElementById("actionLog"),
   winnerModal: document.getElementById("winnerModal"),
+  winnerSelectStep: document.getElementById("winnerSelectStep"),
+  winnerCelebrateStep: document.getElementById("winnerCelebrateStep"),
   modalPotAmount: document.getElementById("modalPotAmount"),
   winnerChoices: document.getElementById("winnerChoices"),
-  confirmWinnerBtn: document.getElementById("confirmWinnerBtn")
+  confirmWinnerBtn: document.getElementById("confirmWinnerBtn"),
+  winnerAnnouncementTitle: document.getElementById("winnerAnnouncementTitle"),
+  winnerWonCoinsText: document.getElementById("winnerWonCoinsText"),
+  nextRoundNowBtn: document.getElementById("nextRoundNowBtn"),
+  refillConfirmModal: document.getElementById("refillConfirmModal"),
+  refillConfirmMessage: document.getElementById("refillConfirmMessage"),
+  cancelRefillBtn: document.getElementById("cancelRefillBtn"),
+  approveRefillBtn: document.getElementById("approveRefillBtn"),
+  confettiCanvas: document.getElementById("confettiCanvas")
 };
 
+/* ---------------- Confetti Colour Paper Blast ---------------- */
+let confettiAnimationId = null;
+
+function launchConfettiBlast(durationMs = 3200) {
+  const canvas = el.confettiCanvas;
+  const ctx = canvas.getContext("2d");
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  canvas.classList.remove("hidden");
+
+  const colors = ["#f5b727", "#ef4444", "#3b82f6", "#10b981", "#ec4899", "#a855f7", "#ffffff"];
+  const pieces = Array.from({ length: 160 }, () => ({
+    x: canvas.width * (0.15 + Math.random() * 0.7),
+    y: canvas.height * 0.45,
+    w: 7 + Math.random() * 8,
+    h: 10 + Math.random() * 10,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    vx: (Math.random() - 0.5) * 18,
+    vy: -8 - Math.random() * 14,
+    gravity: 0.36 + Math.random() * 0.18,
+    rotation: Math.random() * 360,
+    vr: (Math.random() - 0.5) * 14
+  }));
+
+  const startTime = performance.now();
+
+  function frame(now) {
+    const elapsed = now - startTime;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    pieces.forEach((p) => {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += p.gravity;
+      p.vx *= 0.99;
+      p.rotation += p.vr;
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.rotation * Math.PI) / 180);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    });
+
+    if (elapsed < durationMs) {
+      confettiAnimationId = requestAnimationFrame(frame);
+    } else {
+      stopConfettiBlast();
+    }
+  }
+
+  if (confettiAnimationId) cancelAnimationFrame(confettiAnimationId);
+  confettiAnimationId = requestAnimationFrame(frame);
+}
+
+function stopConfettiBlast() {
+  if (confettiAnimationId) {
+    cancelAnimationFrame(confettiAnimationId);
+    confettiAnimationId = null;
+  }
+  el.confettiCanvas.classList.add("hidden");
+}
+
+/* ---------------- Table Logging ---------------- */
 function logAction(text) {
   state.logs.unshift(text);
   if (state.logs.length > 35) state.logs.pop();
@@ -77,6 +153,7 @@ function renderLog() {
   el.actionLog.innerHTML = state.logs.map((entry) => `<li>${entry}</li>`).join("");
 }
 
+/* ---------------- Setup Screen ---------------- */
 function isNameTakenByOtherSlot(candidateName, currentSlotIdx) {
   const normalized = candidateName.trim().toLowerCase();
   if (!normalized) return false;
@@ -144,6 +221,37 @@ function renderSetup() {
   el.startGameBtn.disabled = lockedCount < MIN_PLAYERS;
 }
 
+/* ---------------- Refill Flow (Anytime + Confirmation by Name) ---------------- */
+function askRefillConfirmation(player) {
+  if (!player) return;
+  state.pendingRefillPlayerId = player.id;
+  el.refillConfirmMessage.innerHTML = `Player <strong>${player.slotNumber}: ${player.name}</strong> (Current Coins: <strong>${player.coins}</strong>)-ku <strong>+${REFILL_AMOUNT} coins</strong> refill pannalama?`;
+  el.refillConfirmModal.classList.remove("hidden");
+}
+
+function closeRefillConfirmation() {
+  state.pendingRefillPlayerId = null;
+  el.refillConfirmModal.classList.add("hidden");
+}
+
+el.cancelRefillBtn.addEventListener("click", () => {
+  closeRefillConfirmation();
+});
+
+el.approveRefillBtn.addEventListener("click", () => {
+  const player = state.players.find((p) => p.id === state.pendingRefillPlayerId);
+  closeRefillConfirmation();
+  if (!player) return;
+
+  player.coins += REFILL_AMOUNT;
+  if (player.coins > 0 && player.allIn && player.roundBet === 0) {
+    player.allIn = false;
+  }
+  logAction(`💰 Refill confirmed for ${player.name} (+${REFILL_AMOUNT} coins • New balance: ${player.coins}).`);
+  renderGame();
+});
+
+/* ---------------- Core Game Helpers ---------------- */
 function nextIndex(startIdx, predicate = () => true) {
   const n = state.players.length;
   for (let offset = 1; offset <= n; offset++) {
@@ -168,8 +276,15 @@ function postBlind(playerIdx, amount) {
 }
 
 function openWinnerModal() {
+  if (state.nextRoundTimer) {
+    clearTimeout(state.nextRoundTimer);
+    state.nextRoundTimer = null;
+  }
   state.handCompleted = true;
   state.selectedWinnerId = null;
+
+  el.winnerSelectStep.classList.remove("hidden");
+  el.winnerCelebrateStep.classList.add("hidden");
   el.confirmWinnerBtn.disabled = true;
   el.modalPotAmount.textContent = state.pot;
 
@@ -208,6 +323,11 @@ function openWinnerModal() {
 }
 
 function closeWinnerModal() {
+  if (state.nextRoundTimer) {
+    clearTimeout(state.nextRoundTimer);
+    state.nextRoundTimer = null;
+  }
+  stopConfettiBlast();
   el.winnerModal.classList.add("hidden");
 }
 
@@ -229,7 +349,6 @@ function resetAndPostCurrentBlinds() {
   const sbPaid = postBlind(state.sbIndex, state.sbAmount);
   const bbPaid = postBlind(state.bbIndex, state.bbAmount);
 
-  // First turn in Pre-Flop is left of Big Blind; BB also gets an option to act when action returns
   const firstTurn = nextIndex(state.bbIndex, (p) => !p.folded && !p.allIn);
   state.turnIndex = firstTurn !== -1 ? firstTurn : state.bbIndex;
 
@@ -241,7 +360,7 @@ function startHand(isFirstHand = false) {
 
   const activePlayers = state.players.filter((p) => p.coins > 0);
   if (activePlayers.length < 2) {
-    alert("Minimum 2 players with coins venum next hand-ku. 50 or less coins irundha Refill pannunga.");
+    alert("Minimum 2 players with coins venum next round-ku. Refill button use panni coins add pannunga.");
     renderGame();
     return;
   }
@@ -277,7 +396,6 @@ function chooseBlindManually(role, playerIdx) {
     return;
   }
 
-  // Refund current hand bets so players can switch SB/BB cleanly at start of hand
   state.players.forEach((p) => {
     p.coins += p.roundBet;
     p.roundBet = 0;
@@ -308,12 +426,10 @@ function chooseBlindManually(role, playerIdx) {
 function isBettingRoundComplete() {
   const canAct = state.players.filter((p) => !p.folded && !p.allIn);
   if (canAct.length === 0) return true;
-  // Every active player must have acted at least once in this round AND matched the highest bet
   return canAct.every((p) => p.actedThisStreet === true && p.roundBet === state.currentBet);
 }
 
 function moveToNextBettingStage() {
-  // After Round 4/4 (River), stop rotation and immediately open 2nd page Winner Popup
   if (state.stageIndex >= BETTING_STAGES.length - 1) {
     logAction("4th betting round (River) mudinjiduchu! Who is the Winner popup open aagudhu.");
     openWinnerModal();
@@ -336,7 +452,6 @@ function moveToNextBettingStage() {
     return;
   }
 
-  // Post-flop action starts with SB (or next active player left of dealer/SB)
   const firstPostFlopTurn =
     !state.players[state.sbIndex].folded && !state.players[state.sbIndex].allIn
       ? state.sbIndex
@@ -410,6 +525,7 @@ function renderGame() {
           <div class="blind-choose-actions">
             <button type="button" class="btn-tiny ${isSB ? "active-sb" : ""}" data-choose-role="SB" data-player-idx="${idx}">Set SB</button>
             <button type="button" class="btn-tiny ${isBB ? "active-bb" : ""}" data-choose-role="BB" data-player-idx="${idx}">Set BB</button>
+            <button type="button" class="btn-tiny btn-tile-refill" data-refill-player="${p.id}">+1000 Refill</button>
           </div>
           <div class="player-coins">Coins: ${p.coins}</div>
           <div class="player-meta">
@@ -428,11 +544,25 @@ function renderGame() {
     });
   });
 
+  el.playersBoard.querySelectorAll("[data-refill-player]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetPlayer = state.players.find((p) => p.id === btn.dataset.refillPlayer);
+      askRefillConfirmation(targetPlayer);
+    });
+  });
+
+  if (activePlayer) {
+    el.refillBtn.disabled = false;
+    el.refillBtn.textContent = `Refill +${REFILL_AMOUNT} for ${activePlayer.name} (Current: ${activePlayer.coins})`;
+  } else {
+    el.refillBtn.disabled = true;
+    el.refillBtn.textContent = `Refill +${REFILL_AMOUNT} Coins`;
+  }
+
   if (state.handCompleted || !activePlayer || activePlayer.folded || activePlayer.allIn) {
     [el.foldBtn, el.checkBtn, el.callBtn, el.allInBtn, el.raiseBtn, el.raiseRange, el.raiseInput].forEach(
       (b) => (b.disabled = true)
     );
-    el.refillBtn.disabled = true;
     return;
   }
 
@@ -467,14 +597,9 @@ function renderGame() {
   } else {
     el.minRaiseHint.textContent = "Raise not available for current stack";
   }
-
-  const canRefill = activePlayer.coins <= REFILL_THRESHOLD;
-  el.refillBtn.disabled = !canRefill;
-  el.refillBtn.textContent = canRefill
-    ? `Refill +${REFILL_AMOUNT} for ${activePlayer.name} (Coins: ${activePlayer.coins})`
-    : `Refill locked (Coins must be \u2264 ${REFILL_THRESHOLD})`;
 }
 
+/* ---------------- Event Listeners ---------------- */
 el.addSlotBtn.addEventListener("click", () => {
   if (state.slotCount < MAX_PLAYERS) {
     state.slotCount++;
@@ -603,12 +728,7 @@ el.raiseBtn.addEventListener("click", () => {
 
 el.refillBtn.addEventListener("click", () => {
   const p = state.players[state.turnIndex];
-  if (!p || p.coins > REFILL_THRESHOLD) return;
-  p.coins += REFILL_AMOUNT;
-  p.folded = false;
-  p.allIn = false;
-  logAction(`${p.name} refilled +${REFILL_AMOUNT} coins (New balance: ${p.coins}).`);
-  renderGame();
+  askRefillConfirmation(p);
 });
 
 el.manualShowdownBtn.addEventListener("click", () => {
@@ -619,14 +739,30 @@ el.confirmWinnerBtn.addEventListener("click", () => {
   if (!state.selectedWinnerId) return;
   const winner = state.players.find((p) => p.id === state.selectedWinnerId);
   if (!winner) return;
+
   const wonAmount = state.pot;
   winner.coins += wonAmount;
-  logAction(`🏆 ${winner.name} won Pot of ${wonAmount} coins!`);
+  logAction(`🏆 ${winner.name} IS THE WINNER! Won ${wonAmount} coins!`);
+
+  // Show Winner Celebration + Colour Paper Blast
+  el.winnerSelectStep.classList.add("hidden");
+  el.winnerCelebrateStep.classList.remove("hidden");
+  el.winnerAnnouncementTitle.textContent = `${winner.name} IS THE WINNER!`;
+  el.winnerWonCoinsText.textContent = `+${wonAmount} Coins (New Balance: ${winner.coins})`;
+  launchConfettiBlast(3200);
+
+  state.nextRoundTimer = setTimeout(() => {
+    startHand(false);
+  }, 3200);
+});
+
+el.nextRoundNowBtn.addEventListener("click", () => {
   startHand(false);
 });
 
 el.resetTableBtn.addEventListener("click", () => {
   closeWinnerModal();
+  closeRefillConfirmation();
   state.pot = 0;
   state.currentBet = 0;
   state.logs = [];
