@@ -258,8 +258,8 @@ input[type="text"] {
 
 .players-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
   margin-bottom: 16px;
 }
 
@@ -270,7 +270,7 @@ input[type="text"] {
   padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 
 .player-tile.active-turn {
@@ -279,7 +279,15 @@ input[type="text"] {
 }
 
 .player-tile.folded {
-  opacity: 0.58;
+  opacity: 0.62;
+}
+
+.player-top-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .player-name {
@@ -287,12 +295,58 @@ input[type="text"] {
   font-size: 1rem;
 }
 
+.win-count-badge {
+  background: rgba(245, 183, 39, 0.18);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.player-footer-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+.btn-card-refill {
+  background: #d97706;
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-card-leave {
+  background: rgba(229, 72, 77, 0.16);
+  color: #ff6b70;
+  border: 1px solid rgba(229, 72, 77, 0.55);
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-card-leave:hover {
+  background: #dc2626;
+  color: #fff;
+}
+
 .blind-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  min-height: 24px;
+  min-height: 22px;
 }
 
 .blind-pill {
@@ -321,7 +375,6 @@ input[type="text"] {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 2px;
 }
 
 .btn-tiny {
@@ -349,12 +402,6 @@ input[type="text"] {
   background: var(--accent);
   color: var(--accent-text);
   border-color: var(--accent);
-}
-
-.btn-tiny.btn-tile-refill {
-  background: #d97706;
-  color: #fff;
-  border-color: #d97706;
 }
 
 .player-coins {
@@ -405,21 +452,20 @@ input[type="text"] {
   color: var(--accent-text);
 }
 
-.btn-refill,
 .btn-refill-confirm {
   background: #d97706;
   color: #fff;
 }
 
-.btn-refill {
-  width: 100%;
+.btn-leave-confirm {
+  background: #dc2626;
+  color: #fff;
 }
 
 .raise-panel {
   background: var(--surface-2);
   padding: 12px;
   border-radius: 10px;
-  margin-bottom: 12px;
 }
 
 .raise-header {
@@ -495,7 +541,7 @@ input[type="text"] {
 }
 
 .modal-card.modal-sm {
-  max-width: 410px;
+  max-width: 420px;
 }
 
 @keyframes popIn {
@@ -597,10 +643,10 @@ input[type="text"] {
 .winner-coins-sub {
   font-size: 1.05rem;
   font-weight: 700;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
-/* Refill Confirmation */
+/* Confirmation & Rule Modals */
 .confirm-msg {
   margin-top: 12px;
   font-size: 1rem;
