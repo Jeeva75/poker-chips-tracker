@@ -98,12 +98,6 @@
             <button id="raiseBtn" class="btn btn-raise">Raise</button>
           </div>
         </div>
-
-        <div class="refill-row">
-          <button id="refillBtn" class="btn btn-refill">
-            Refill +1000 Coins
-          </button>
-        </div>
       </div>
 
       <!-- Table Activity Log -->
@@ -145,6 +139,7 @@
         <span class="modal-tag">CONGRATULATIONS</span>
         <h2 id="winnerAnnouncementTitle" class="winner-banner-text">PLAYER IS THE WINNER!</h2>
         <p id="winnerWonCoinsText" class="winner-coins-sub">+0 Coins added to balance</p>
+        <p id="winnerWinCountText" class="hint">Total Wins: 1</p>
         <p class="hint">Next round starting shortly...</p>
         <button id="nextRoundNowBtn" class="btn btn-primary btn-full" style="margin-top: 16px;">
           Start Next Round Now
@@ -166,6 +161,37 @@
       <div class="confirm-actions">
         <button id="cancelRefillBtn" class="btn btn-secondary">Cancel</button>
         <button id="approveRefillBtn" class="btn btn-refill-confirm">Yes, Refill +1000</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leave Table Confirmation Popup Modal -->
+  <div id="leaveConfirmModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <span class="modal-tag">LEAVE TABLE CONFIRMATION</span>
+        <h2>Leave Table?</h2>
+        <p id="leaveConfirmMessage" class="confirm-msg">
+          Are you sure you want to leave the table?
+        </p>
+      </div>
+      <div class="confirm-actions">
+        <button id="cancelLeaveBtn" class="btn btn-secondary">Cancel</button>
+        <button id="approveLeaveBtn" class="btn btn-leave-confirm">Yes, Leave Table</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leave Table Rule Warning Popup (With Player Name) -->
+  <div id="leaveRuleModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <span class="modal-tag">POKER RULE NOTICE</span>
+        <h2 id="leaveRuleTitle">Cannot Leave Yet</h2>
+        <p id="leaveRuleMessage" class="confirm-msg"></p>
+      </div>
+      <div class="confirm-actions">
+        <button id="closeLeaveRuleBtn" class="btn btn-primary btn-full">Got It</button>
       </div>
     </div>
   </div>
