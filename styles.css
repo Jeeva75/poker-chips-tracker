@@ -206,12 +206,6 @@ input[type="text"] {
   border: 1px solid var(--border);
 }
 
-.btn-outline {
-  background: transparent;
-  color: var(--text);
-  border: 1px solid var(--accent);
-}
-
 .btn-danger-outline {
   background: transparent;
   color: var(--danger);
@@ -253,23 +247,9 @@ input[type="text"] {
   font-size: 0.82rem;
 }
 
-.banner-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.private-box {
-  background: var(--surface-2);
-  border-left: 4px solid var(--accent);
-  padding: 12px 14px;
-  border-radius: 10px;
-  margin-bottom: 16px;
-}
-
 .players-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 10px;
   margin-bottom: 16px;
 }
@@ -279,6 +259,9 @@ input[type="text"] {
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .player-tile.active-turn {
@@ -295,14 +278,75 @@ input[type="text"] {
   font-size: 1rem;
 }
 
+.blind-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.blind-pill {
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.pill-sb {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.pill-bb {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.pill-none {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.blind-choose-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.btn-tiny {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-tiny:hover {
+  border-color: var(--accent);
+}
+
+.btn-tiny.active-sb {
+  background: #2563eb;
+  color: #fff;
+  border-color: #2563eb;
+}
+
+.btn-tiny.active-bb {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
 .player-coins {
-  margin-top: 6px;
   font-size: 1.05rem;
   font-weight: 600;
 }
 
 .player-meta {
-  margin-top: 4px;
   font-size: 0.8rem;
   color: var(--muted);
 }
@@ -406,11 +450,11 @@ input[type="text"] {
   border-bottom: 1px dashed var(--border);
 }
 
-/* Winner Popup Modal */
+/* 2nd Page Winner Popup Modal */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.78);
+  background: rgba(0, 0, 0, 0.82);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -426,7 +470,7 @@ input[type="text"] {
   width: 100%;
   max-width: 480px;
   padding: 22px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
   animation: popIn 0.2s ease-out;
 }
 
@@ -453,7 +497,7 @@ input[type="text"] {
 }
 
 .modal-header h2 {
-  font-size: 1.45rem;
+  font-size: 1.5rem;
 }
 
 .winner-choices {
@@ -488,7 +532,7 @@ input[type="text"] {
 
 .winner-choice-btn.selected {
   border-color: var(--accent);
-  background: rgba(245, 183, 39, 0.18);
+  background: rgba(245, 183, 39, 0.22);
 }
 
 .winner-choice-btn small {
