@@ -3,15 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Poker Chips Tracker (Single Device)</title>
+  <title>Poker Chips Tracker</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="theme-felt">
+  <!-- Confetti Canvas for Winner Celebration -->
+  <canvas id="confettiCanvas" class="confetti-canvas hidden"></canvas>
+
   <div class="app-container">
     <header class="top-bar">
       <div>
         <h1>Poker Chips Table</h1>
-        <p class="subtitle">Single-device mode • 2–10 players • 1000 starting coins</p>
+        <p class="subtitle">2–10 players • 1000 starting coins • Anytime Refill</p>
       </div>
       <div class="theme-switcher">
         <label for="themeSelect">Theme</label>
@@ -71,7 +74,7 @@
         </div>
       </div>
 
-      <!-- Players List (SB & BB shown right below each name + self choose buttons) -->
+      <!-- Players List -->
       <div id="playersBoard" class="players-grid"></div>
 
       <!-- Betting Controls -->
@@ -97,8 +100,8 @@
         </div>
 
         <div class="refill-row">
-          <button id="refillBtn" class="btn btn-refill" disabled>
-            Refill +1000 (Coins &le; 50 only)
+          <button id="refillBtn" class="btn btn-refill">
+            Refill +1000 Coins
           </button>
         </div>
       </div>
@@ -114,23 +117,55 @@
     </section>
   </div>
 
-  <!-- 2nd Page Popup: Winner Selection Modal -->
+  <!-- 2nd Page Popup: Winner Selection & Celebration Modal -->
   <div id="winnerModal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <div class="modal-header">
-        <span class="modal-tag">4 ROUNDS COMPLETE • SHOWDOWN</span>
-        <h2>Who is the Winner?</h2>
-        <p class="hint">
-          Total Pot: <strong id="modalPotAmount">0</strong> coins — Win panna player-ah click pannunga.
-        </p>
+      <!-- Step 1: Select Winner -->
+      <div id="winnerSelectStep">
+        <div class="modal-header">
+          <span class="modal-tag">BETTING COMPLETE • SHOWDOWN</span>
+          <h2>Who is the Winner?</h2>
+          <p class="hint">
+            Total Pot: <strong id="modalPotAmount">0</strong> coins — Win panna player name-ah click pannunga.
+          </p>
+        </div>
+
+        <div id="winnerChoices" class="winner-choices"></div>
+
+        <div class="modal-footer">
+          <button id="confirmWinnerBtn" class="btn btn-primary btn-full" disabled>
+            Confirm Winner
+          </button>
+        </div>
       </div>
 
-      <div id="winnerChoices" class="winner-choices"></div>
-
-      <div class="modal-footer">
-        <button id="confirmWinnerBtn" class="btn btn-primary btn-full" disabled>
-          Confirm Winner & Start Next Hand
+      <!-- Step 2: Winner Celebration Blast -->
+      <div id="winnerCelebrateStep" class="celebrate-box hidden">
+        <div class="trophy-icon">🏆</div>
+        <span class="modal-tag">CONGRATULATIONS</span>
+        <h2 id="winnerAnnouncementTitle" class="winner-banner-text">PLAYER IS THE WINNER!</h2>
+        <p id="winnerWonCoinsText" class="winner-coins-sub">+0 Coins added to balance</p>
+        <p class="hint">Next round starting shortly...</p>
+        <button id="nextRoundNowBtn" class="btn btn-primary btn-full" style="margin-top: 16px;">
+          Start Next Round Now
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Refill Confirmation Popup Modal -->
+  <div id="refillConfirmModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <span class="modal-tag">COINS REFILL CONFIRMATION</span>
+        <h2>Confirm Refill?</h2>
+        <p id="refillConfirmMessage" class="confirm-msg">
+          Are you sure you want to refill +1000 coins?
+        </p>
+      </div>
+      <div class="confirm-actions">
+        <button id="cancelRefillBtn" class="btn btn-secondary">Cancel</button>
+        <button id="approveRefillBtn" class="btn btn-refill-confirm">Yes, Refill +1000</button>
       </div>
     </div>
   </div>
