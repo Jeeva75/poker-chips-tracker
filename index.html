@@ -56,6 +56,11 @@
           <span class="label">Total Pot</span>
           <strong id="potAmount" class="pot-value">0</strong>
         </div>
+        <div class="stage-box">
+          <span class="label">Betting Stage</span>
+          <strong id="stageBadge" class="stage-badge">Pre-Flop (1/4)</strong>
+          <small id="stageHint">Deal 2 hole cards</small>
+        </div>
         <div class="turn-box">
           <span class="label">Current Turn</span>
           <strong id="currentTurnName">-</strong>
@@ -73,7 +78,7 @@
       <div id="playersBoard" class="players-grid"></div>
 
       <!-- Betting Controls -->
-      <div class="controls-card card">
+      <div id="controlsCard" class="controls-card card">
         <h3>Betting Controls — <span id="controlPlayerName">-</span></h3>
         <div class="action-buttons">
           <button id="foldBtn" class="btn btn-fold">Fold</button>
@@ -101,19 +106,36 @@
         </div>
       </div>
 
-      <!-- Hand Settlement & Next Hand -->
+      <!-- Table Activity Log -->
       <div class="settlement-card card">
-        <h3>Hand Result & Next Round</h3>
-        <div class="winner-row">
-          <select id="winnerSelect"></select>
-          <button id="awardPotBtn" class="btn btn-primary">Award Pot & Next Hand</button>
-        </div>
-        <div class="log-box">
+        <div class="log-header-row">
           <h4>Recent Table Log</h4>
-          <ul id="actionLog"></ul>
+          <button id="manualShowdownBtn" class="btn btn-secondary btn-sm">End Hand Early</button>
         </div>
+        <ul id="actionLog"></ul>
       </div>
     </section>
+  </div>
+
+  <!-- Winner Selection Popup Page (Modal) -->
+  <div id="winnerModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-tag">SHOWDOWN • BETTING COMPLETE</span>
+        <h2>Select Hand Winner</h2>
+        <p class="hint">
+          Pot Coins: <strong id="modalPotAmount">0</strong> — Yaar indha hand-la win pannanga nu click pannunga.
+        </p>
+      </div>
+
+      <div id="winnerChoices" class="winner-choices"></div>
+
+      <div class="modal-footer">
+        <button id="confirmWinnerBtn" class="btn btn-primary btn-full" disabled>
+          Confirm Winner & Start Next Hand
+        </button>
+      </div>
+    </div>
   </div>
 
   <script src="app.js"></script>
