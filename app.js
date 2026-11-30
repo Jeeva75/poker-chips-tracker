@@ -30,6 +30,7 @@ const state = {
   handCompleted: false,
   selectedWinnerId: null,
   pendingRefillPlayerId: null,
+  pendingLeavePlayerId: null,
   nextRoundTimer: null,
   logs: []
 };
@@ -59,7 +60,6 @@ const el = {
   raiseInput: document.getElementById("raiseInput"),
   raiseBtn: document.getElementById("raiseBtn"),
   minRaiseHint: document.getElementById("minRaiseHint"),
-  refillBtn: document.getElementById("refillBtn"),
   manualShowdownBtn: document.getElementById("manualShowdownBtn"),
   actionLog: document.getElementById("actionLog"),
   winnerModal: document.getElementById("winnerModal"),
@@ -70,11 +70,20 @@ const el = {
   confirmWinnerBtn: document.getElementById("confirmWinnerBtn"),
   winnerAnnouncementTitle: document.getElementById("winnerAnnouncementTitle"),
   winnerWonCoinsText: document.getElementById("winnerWonCoinsText"),
+  winnerWinCountText: document.getElementById("winnerWinCountText"),
   nextRoundNowBtn: document.getElementById("nextRoundNowBtn"),
   refillConfirmModal: document.getElementById("refillConfirmModal"),
   refillConfirmMessage: document.getElementById("refillConfirmMessage"),
   cancelRefillBtn: document.getElementById("cancelRefillBtn"),
   approveRefillBtn: document.getElementById("approveRefillBtn"),
+  leaveConfirmModal: document.getElementById("leaveConfirmModal"),
+  leaveConfirmMessage: document.getElementById("leaveConfirmMessage"),
+  cancelLeaveBtn: document.getElementById("cancelLeaveBtn"),
+  approveLeaveBtn: document.getElementById("approveLeaveBtn"),
+  leaveRuleModal: document.getElementById("leaveRuleModal"),
+  leaveRuleTitle: document.getElementById("leaveRuleTitle"),
+  leaveRuleMessage: document.getElementById("leaveRuleMessage"),
+  closeLeaveRuleBtn: document.getElementById("closeLeaveRuleBtn"),
   confettiCanvas: document.getElementById("confettiCanvas")
 };
 
@@ -145,7 +154,7 @@ function stopConfettiBlast() {
 /* ---------------- Table Logging ---------------- */
 function logAction(text) {
   state.logs.unshift(text);
-  if (state.logs.length > 35) state.logs.pop();
+  if (state.logs.length > 40) state.logs.pop();
   renderLog();
 }
 
@@ -221,7 +230,7 @@ function renderSetup() {
   el.startGameBtn.disabled = lockedCount < MIN_PLAYERS;
 }
 
-/* ---------------- Refill Flow (Anytime + Confirmation by Name) ---------------- */
+/* ---------------- Refill Flow (Per Player Name + Confirmation) ---------------- */
 function askRefillConfirmation(player) {
   if (!player) return;
   state.pendingRefillPlayerId = player.id;
@@ -251,9 +260,145 @@ el.approveRefillBtn.addEventListener("click", () => {
   renderGame();
 });
 
+/* ---------------- Leave Table Flow (Poker Rules + Player Name Popup) ---------------- */
+function showLeaveRulePopup(player, reasonText) {
+  el.leaveRuleTitle.textContent = `${player.name} — Poker Rule Notice`;
+  el.leaveRuleMessage.innerHTML = `<strong>${player.name}</strong>, ${reasonText}`;
+  el.leaveRuleModal.classList.remove("hidden");
+}
+
+el.closeLeaveRuleBtn.addEventListener("click", () => {
+  el.leaveRuleModal.classList.add("hidden");
+});
+
+function checkLeaveTableEligibility(playerIdx) {
+  const player = state.players[playerIdx];
+  if (!player) {
+    return { allowed: false, reason: "player not found." };
+  }
+
+  if (state.players.length <= MIN_PLAYERS) {
+    return {
+      allowed: false,
+      reason: `table-la minimum ${MIN_PLAYERS} players irukkanum. Innum oru player leave aana game continue panna mudiyadhu.`
+    };
+  }
+
+  if (state.handCompleted) {
+    return {
+      allowed: false,
+      reason: `winner select panni next round start aanadhum table-la irundhu leave aagalam.`
+    };
+  }
+
+  const isCurrentTurn = playerIdx === state.turnIndex && !player.folded && !player.allIn;
+  if (isCurrentTurn) {
+    return {
+      allowed: false,
+      reason: `ippo ungaloda betting turn active-ah irukku. First Fold / Check / Call / Raise / All-In action mudichittu leave pannunga.`
+    };
+  }
+
+  const uncalledAmount = Math.max(0, state.currentBet - player.roundBet);
+  if (!player.folded && !player.allIn && uncalledAmount > 0) {
+    return {
+      allowed: false,
+      reason: `indha betting round-la ungalukku ${uncalledAmount} coins call/match panna pending irukku. First Fold or Call pannittu leave pannunga.`
+    };
+  }
+
+  return { allowed: true, reason: "" };
+}
+
+function handleLeaveTableClick(playerIdx) {
+  const player = state.players[playerIdx];
+  if (!player) return;
+
+  const check = checkLeaveTableEligibility(playerIdx);
+  if (!check.allowed) {
+    showLeaveRulePopup(player, check.reason);
+    return;
+  }
+
+  state.pendingLeavePlayerId = player.id;
+  el.leaveConfirmMessage.innerHTML = `<strong>Player ${player.slotNumber}: ${player.name}</strong> table-la irundhu leave aaga confirm panreengala? (Current round bets pot-laye irukkum).`;
+  el.leaveConfirmModal.classList.remove("hidden");
+}
+
+function closeLeaveConfirmation() {
+  state.pendingLeavePlayerId = null;
+  el.leaveConfirmModal.classList.add("hidden");
+}
+
+el.cancelLeaveBtn.addEventListener("click", () => {
+  closeLeaveConfirmation();
+});
+
+el.approveLeaveBtn.addEventListener("click", () => {
+  const leavingId = state.pendingLeavePlayerId;
+  closeLeaveConfirmation();
+  if (!leavingId) return;
+
+  const leavingIdx = state.players.findIndex((p) => p.id === leavingId);
+  if (leavingIdx === -1) return;
+
+  const leavingPlayer = state.players[leavingIdx];
+  const wasTurnPlayer = leavingIdx === state.turnIndex;
+  const wasSB = leavingIdx === state.sbIndex;
+  const wasBB = leavingIdx === state.bbIndex;
+
+  state.players.splice(leavingIdx, 1);
+  logAction(`🚪 ${leavingPlayer.name} left the table.`);
+
+  if (state.players.length < MIN_PLAYERS) {
+    alert("Players count minimum 2-ku keezha pochu. Setup screen-ku thirumbalam.");
+    el.resetTableBtn.click();
+    return;
+  }
+
+  // Adjust SB / BB indices cleanly
+  if (wasSB) {
+    state.sbIndex = leavingIdx % state.players.length;
+  } else if (leavingIdx < state.sbIndex) {
+    state.sbIndex -= 1;
+  }
+
+  if (wasBB) {
+    state.bbIndex = leavingIdx % state.players.length;
+  } else if (leavingIdx < state.bbIndex) {
+    state.bbIndex -= 1;
+  }
+  if (state.bbIndex === state.sbIndex) {
+    state.bbIndex = (state.sbIndex + 1) % state.players.length;
+  }
+
+  // Adjust turnIndex cleanly
+  if (wasTurnPlayer) {
+    state.turnIndex = leavingIdx % state.players.length;
+  } else if (leavingIdx < state.turnIndex) {
+    state.turnIndex -= 1;
+  }
+
+  const remainingContenders = state.players.filter((p) => !p.folded);
+  if (remainingContenders.length <= 1) {
+    openWinnerModal();
+    return;
+  }
+
+  if (
+    state.players[state.turnIndex]?.folded ||
+    state.players[state.turnIndex]?.allIn
+  ) {
+    advanceTurn();
+  } else {
+    renderGame();
+  }
+});
+
 /* ---------------- Core Game Helpers ---------------- */
 function nextIndex(startIdx, predicate = () => true) {
   const n = state.players.length;
+  if (n === 0) return -1;
   for (let offset = 1; offset <= n; offset++) {
     const idx = (startIdx + offset) % n;
     if (predicate(state.players[idx], idx)) return idx;
@@ -295,7 +440,7 @@ function openWinnerModal() {
     .map(
       (p) => `
       <button type="button" class="winner-choice-btn" data-player-id="${p.id}">
-        <span>Player ${p.slotNumber}: ${p.name}</span>
+        <span>Player ${p.slotNumber}: ${p.name} (🏆 ${p.wins})</span>
         <small>Coins: ${p.coins}</small>
       </button>
     `
@@ -360,7 +505,7 @@ function startHand(isFirstHand = false) {
 
   const activePlayers = state.players.filter((p) => p.coins > 0);
   if (activePlayers.length < 2) {
-    alert("Minimum 2 players with coins venum next round-ku. Refill button use panni coins add pannunga.");
+    alert("Minimum 2 players with coins venum next round-ku. Player card-la +1000 Refill button use pannunga.");
     renderGame();
     return;
   }
@@ -508,6 +653,7 @@ function renderGame() {
       const isTurn = !state.handCompleted && idx === state.turnIndex && !p.folded;
       const isSB = idx === state.sbIndex;
       const isBB = idx === state.bbIndex;
+      const winLabel = p.wins === 1 ? "1 Win" : `${p.wins} Wins`;
 
       let blindBadges = `<span class="pill-none">Player</span>`;
       if (isSB && isBB) {
@@ -520,16 +666,22 @@ function renderGame() {
 
       return `
         <div class="player-tile ${isTurn ? "active-turn" : ""} ${p.folded ? "folded" : ""}">
-          <div class="player-name">P${p.slotNumber}: ${p.name}</div>
+          <div class="player-top-line">
+            <span class="player-name">P${p.slotNumber}: ${p.name}</span>
+            <span class="win-count-badge">🏆 ${winLabel}</span>
+          </div>
           <div class="blind-row">${blindBadges}</div>
           <div class="blind-choose-actions">
             <button type="button" class="btn-tiny ${isSB ? "active-sb" : ""}" data-choose-role="SB" data-player-idx="${idx}">Set SB</button>
             <button type="button" class="btn-tiny ${isBB ? "active-bb" : ""}" data-choose-role="BB" data-player-idx="${idx}">Set BB</button>
-            <button type="button" class="btn-tiny btn-tile-refill" data-refill-player="${p.id}">+1000 Refill</button>
           </div>
           <div class="player-coins">Coins: ${p.coins}</div>
           <div class="player-meta">
             Round Bet: ${p.roundBet} • ${p.folded ? "Folded" : p.allIn ? "All-In" : "In Hand"}
+          </div>
+          <div class="player-footer-actions">
+            <button type="button" class="btn-card-refill" data-refill-player="${p.id}">Refill +1000</button>
+            <button type="button" class="btn-card-leave" data-leave-idx="${idx}">Leave Table</button>
           </div>
         </div>
       `;
@@ -551,13 +703,12 @@ function renderGame() {
     });
   });
 
-  if (activePlayer) {
-    el.refillBtn.disabled = false;
-    el.refillBtn.textContent = `Refill +${REFILL_AMOUNT} for ${activePlayer.name} (Current: ${activePlayer.coins})`;
-  } else {
-    el.refillBtn.disabled = true;
-    el.refillBtn.textContent = `Refill +${REFILL_AMOUNT} Coins`;
-  }
+  el.playersBoard.querySelectorAll("[data-leave-idx]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const pIdx = Number(btn.dataset.leaveIdx);
+      handleLeaveTableClick(pIdx);
+    });
+  });
 
   if (state.handCompleted || !activePlayer || activePlayer.folded || activePlayer.allIn) {
     [el.foldBtn, el.checkBtn, el.callBtn, el.allInBtn, el.raiseBtn, el.raiseRange, el.raiseInput].forEach(
@@ -621,6 +772,7 @@ el.startGameBtn.addEventListener("click", () => {
       slotNumber: s.slotNumber,
       name: s.name.trim(),
       coins: STARTING_COINS,
+      wins: 0,
       roundBet: 0,
       folded: false,
       allIn: false,
@@ -726,11 +878,6 @@ el.raiseBtn.addEventListener("click", () => {
   advanceTurn();
 });
 
-el.refillBtn.addEventListener("click", () => {
-  const p = state.players[state.turnIndex];
-  askRefillConfirmation(p);
-});
-
 el.manualShowdownBtn.addEventListener("click", () => {
   openWinnerModal();
 });
@@ -742,13 +889,16 @@ el.confirmWinnerBtn.addEventListener("click", () => {
 
   const wonAmount = state.pot;
   winner.coins += wonAmount;
-  logAction(`🏆 ${winner.name} IS THE WINNER! Won ${wonAmount} coins!`);
+  winner.wins += 1;
+  const winText = winner.wins === 1 ? "1 Win" : `${winner.wins} Wins`;
 
-  // Show Winner Celebration + Colour Paper Blast
+  logAction(`🏆 ${winner.name} IS THE WINNER! Won ${wonAmount} coins (${winText}).`);
+
   el.winnerSelectStep.classList.add("hidden");
   el.winnerCelebrateStep.classList.remove("hidden");
   el.winnerAnnouncementTitle.textContent = `${winner.name} IS THE WINNER!`;
   el.winnerWonCoinsText.textContent = `+${wonAmount} Coins (New Balance: ${winner.coins})`;
+  el.winnerWinCountText.textContent = `Total Wins for ${winner.name}: ${winText}`;
   launchConfettiBlast(3200);
 
   state.nextRoundTimer = setTimeout(() => {
@@ -763,6 +913,8 @@ el.nextRoundNowBtn.addEventListener("click", () => {
 el.resetTableBtn.addEventListener("click", () => {
   closeWinnerModal();
   closeRefillConfirmation();
+  closeLeaveConfirmation();
+  el.leaveRuleModal.classList.add("hidden");
   state.pot = 0;
   state.currentBet = 0;
   state.logs = [];
