@@ -58,7 +58,7 @@ body {
 }
 
 .app-container {
-  max-width: 980px;
+  max-width: 1020px;
   margin: 0 auto;
 }
 
@@ -106,21 +106,6 @@ input[type="text"] {
 
 .hidden {
   display: none !important;
-}
-
-.blind-config {
-  display: flex;
-  gap: 14px;
-  margin: 14px 0;
-  flex-wrap: wrap;
-}
-
-.blind-config label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 0.88rem;
-  color: var(--muted);
 }
 
 .slots-grid {
@@ -215,6 +200,12 @@ input[type="text"] {
   border: 1px solid var(--border);
 }
 
+.btn-outline {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--accent);
+}
+
 .btn-danger-outline {
   background: transparent;
   color: var(--danger);
@@ -229,23 +220,29 @@ input[type="text"] {
   gap: 14px;
 }
 
+.round-box .label,
 .pot-box .label,
 .turn-box .label,
 .stage-box .label {
   display: block;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   color: var(--muted);
   text-transform: uppercase;
 }
 
+.round-value {
+  font-size: 1.45rem;
+  color: var(--text);
+}
+
 .pot-value {
-  font-size: 1.8rem;
+  font-size: 1.75rem;
   color: var(--accent);
 }
 
 .stage-badge {
   display: block;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   color: var(--accent);
 }
 
@@ -256,9 +253,15 @@ input[type="text"] {
   font-size: 0.82rem;
 }
 
+.banner-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .players-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -305,42 +308,6 @@ input[type="text"] {
   border-radius: 999px;
 }
 
-.player-footer-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin-top: 4px;
-  padding-top: 6px;
-  border-top: 1px dashed var(--border);
-}
-
-.btn-card-refill {
-  background: #d97706;
-  color: #fff;
-  border: none;
-  border-radius: 7px;
-  padding: 6px 8px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.btn-card-leave {
-  background: rgba(229, 72, 77, 0.16);
-  color: #ff6b70;
-  border: 1px solid rgba(229, 72, 77, 0.55);
-  border-radius: 7px;
-  padding: 6px 8px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.btn-card-leave:hover {
-  background: #dc2626;
-  color: #fff;
-}
-
 .blind-row {
   display: flex;
   align-items: center;
@@ -364,11 +331,6 @@ input[type="text"] {
 .pill-bb {
   background: var(--accent);
   color: var(--accent-text);
-}
-
-.pill-none {
-  font-size: 0.75rem;
-  color: var(--muted);
 }
 
 .blind-choose-actions {
@@ -412,6 +374,42 @@ input[type="text"] {
 .player-meta {
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+.player-footer-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+.btn-card-refill {
+  background: #d97706;
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-card-leave {
+  background: rgba(229, 72, 77, 0.16);
+  color: #ff6b70;
+  border: 1px solid rgba(229, 72, 77, 0.55);
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-card-leave:hover {
+  background: #dc2626;
+  color: #fff;
 }
 
 .action-buttons {
@@ -541,7 +539,7 @@ input[type="text"] {
 }
 
 .modal-card.modal-sm {
-  max-width: 420px;
+  max-width: 430px;
 }
 
 @keyframes popIn {
@@ -610,7 +608,6 @@ input[type="text"] {
   font-weight: 500;
 }
 
-/* Celebration Box */
 .celebrate-box {
   text-align: center;
   padding: 12px 4px;
@@ -646,11 +643,18 @@ input[type="text"] {
   margin-bottom: 6px;
 }
 
-/* Confirmation & Rule Modals */
 .confirm-msg {
   margin-top: 12px;
   font-size: 1rem;
   line-height: 1.5;
+}
+
+.new-player-input-wrap {
+  margin-top: 14px;
+}
+
+.new-player-input-wrap input {
+  width: 100%;
 }
 
 .confirm-actions {
