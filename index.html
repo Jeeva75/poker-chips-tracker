@@ -1,1 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Poker Chips Tracker (Single Device)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="theme-felt">
+  <div class="app-container">
+    <header class="top-bar">
+      <div>
+        <h1>Poker Chips Table</h1>
+        <p class="subtitle">Single-device mode • 2–10 players • 1000 starting coins</p>
+      </div>
+      <div class="theme-switcher">
+        <label for="themeSelect">Theme</label>
+        <select id="themeSelect">
+          <option value="theme-felt">Emerald Felt</option>
+          <option value="theme-dark">Dark Casino</option>
+          <option value="theme-light">Clean Light</option>
+        </select>
+      </div>
+    </header>
 
+    <!-- Setup Screen -->
+    <section id="setupScreen" class="card">
+      <h2>Players Setup (Min 2, Max 10)</h2>
+      <p class="hint">
+        Oru slot-la name set pannadhum lock aagidum. Already edutha name/slot-ah thirumba select panna mudiyadhu.
+      </p>
+
+      <div class="blind-config">
+        <label>
+          Small Blind (SB)
+          <input type="number" id="sbInput" value="10" min="1" step="1" />
+        </label>
+        <label>
+          Big Blind (BB)
+          <input type="number" id="bbInput" value="20" min="2" step="1" />
+        </label>
+      </div>
+
+      <div id="slotsGrid" class="slots-grid"></div>
+
+      <div class="setup-actions">
+        <button id="addSlotBtn" class="btn btn-secondary">+ Add Player Slot</button>
+        <button id="startGameBtn" class="btn btn-primary" disabled>Start Game</button>
+      </div>
+    </section>
+
+    <!-- Game Screen -->
+    <section id="gameScreen" class="hidden">
+      <div class="table-banner card">
+        <div class="pot-box">
+          <span class="label">Total Pot</span>
+          <strong id="potAmount" class="pot-value">0</strong>
+        </div>
+        <div class="turn-box">
+          <span class="label">Current Turn</span>
+          <strong id="currentTurnName">-</strong>
+          <small id="currentBetInfo">Current Bet: 0</small>
+        </div>
+        <div class="banner-actions">
+          <button id="peekBlindBtn" class="btn btn-outline">Private SB/BB Check</button>
+          <button id="resetTableBtn" class="btn btn-danger-outline">Reset Table</button>
+        </div>
+      </div>
+
+      <div id="privateBlindBox" class="private-box hidden"></div>
+
+      <!-- Players List -->
+      <div id="playersBoard" class="players-grid"></div>
+
+      <!-- Betting Controls -->
+      <div class="controls-card card">
+        <h3>Betting Controls — <span id="controlPlayerName">-</span></h3>
+        <div class="action-buttons">
+          <button id="foldBtn" class="btn btn-fold">Fold</button>
+          <button id="checkBtn" class="btn btn-check">Check</button>
+          <button id="callBtn" class="btn btn-call">Call (0)</button>
+          <button id="allInBtn" class="btn btn-allin">All-In</button>
+        </div>
+
+        <div class="raise-panel">
+          <div class="raise-header">
+            <label for="raiseInput">Raise To Total Bet:</label>
+            <span id="minRaiseHint">Min: 0</span>
+          </div>
+          <div class="raise-row">
+            <input type="range" id="raiseRange" min="0" max="1000" step="10" />
+            <input type="number" id="raiseInput" min="0" step="10" />
+            <button id="raiseBtn" class="btn btn-raise">Raise</button>
+          </div>
+        </div>
+
+        <div class="refill-row">
+          <button id="refillBtn" class="btn btn-refill" disabled>
+            Refill +1000 (Coins &le; 50 only)
+          </button>
+        </div>
+      </div>
+
+      <!-- Hand Settlement & Next Hand -->
+      <div class="settlement-card card">
+        <h3>Hand Result & Next Round</h3>
+        <div class="winner-row">
+          <select id="winnerSelect"></select>
+          <button id="awardPotBtn" class="btn btn-primary">Award Pot & Next Hand</button>
+        </div>
+        <div class="log-box">
+          <h4>Recent Table Log</h4>
+          <ul id="actionLog"></ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
