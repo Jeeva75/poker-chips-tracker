@@ -5,10 +5,10 @@ const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 10;
 
 const BETTING_STAGES = [
-  { name: "Pre-Flop (1/4)", hint: "2 hole cards dealt • Blinds active" },
-  { name: "Flop (2/4)", hint: "Open first 3 community cards" },
-  { name: "Turn (3/4)", hint: "Open 4th community card" },
-  { name: "River (4/4)", hint: "Open 5th card • Final betting round" }
+  { name: "Round 1/4 • Pre-Flop", hint: "2 hole cards dealt • Blinds posted" },
+  { name: "Round 2/4 • Flop", hint: "Open first 3 community cards" },
+  { name: "Round 3/4 • Turn", hint: "Open 4th community card" },
+  { name: "Round 4/4 • River", hint: "Open 5th card • Final betting round" }
 ];
 
 const state = {
@@ -47,11 +47,8 @@ const el = {
   stageHint: document.getElementById("stageHint"),
   currentTurnName: document.getElementById("currentTurnName"),
   currentBetInfo: document.getElementById("currentBetInfo"),
-  peekBlindBtn: document.getElementById("peekBlindBtn"),
-  privateBlindBox: document.getElementById("privateBlindBox"),
   resetTableBtn: document.getElementById("resetTableBtn"),
   playersBoard: document.getElementById("playersBoard"),
-  controlsCard: document.getElementById("controlsCard"),
   controlPlayerName: document.getElementById("controlPlayerName"),
   foldBtn: document.getElementById("foldBtn"),
   checkBtn: document.getElementById("checkBtn"),
@@ -158,6 +155,7 @@ function nextIndex(startIdx, predicate = () => true) {
 
 function postBlind(playerIdx, amount) {
   const p = state.players[playerIdx];
+  if (!p) return 0;
   const paid = Math.min(p.coins, amount);
   p.coins -= paid;
   p.roundBet += paid;
@@ -183,7 +181,7 @@ function openWinnerModal() {
       (p) => `
       <button type="button" class="winner-choice-btn" data-player-id="${p.id}">
         <span>Player ${p.slotNumber}: ${p.name}</span>
-        <small>Current Coins: ${p.coins}</small>
+        <small>Coins: ${p.coins}</small>
       </button>
     `
     )
@@ -213,15 +211,13 @@ function closeWinnerModal() {
   el.winnerModal.classList.add("hidden");
 }
 
-function startHand(isFirstHand = false) {
-  closeWinnerModal();
+function resetAndPostCurrentBlinds() {
   state.pot = 0;
   state.currentBet = 0;
   state.minRaiseIncrement = state.bbAmount;
   state.stageIndex = 0;
   state.handCompleted = false;
   state.selectedWinnerId = null;
-  el.privateBlindBox.classList.add("hidden");
 
   state.players.forEach((p) => {
     p.folded = p.coins === 0;
@@ -230,45 +226,96 @@ function startHand(isFirstHand = false) {
     p.actedThisStreet = false;
   });
 
-  const activeCount = state.players.filter((p) => !p.folded).length;
-  if (activeCount < 2) {
+  const sbPaid = postBlind(state.sbIndex, state.sbAmount);
+  const bbPaid = postBlind(state.bbIndex, state.bbAmount);
+
+  // First turn in Pre-Flop is left of Big Blind; BB also gets an option to act when action returns
+  const firstTurn = nextIndex(state.bbIndex, (p) => !p.folded && !p.allIn);
+  state.turnIndex = firstTurn !== -1 ? firstTurn : state.bbIndex;
+
+  return { sbPaid, bbPaid };
+}
+
+function startHand(isFirstHand = false) {
+  closeWinnerModal();
+
+  const activePlayers = state.players.filter((p) => p.coins > 0);
+  if (activePlayers.length < 2) {
     alert("Minimum 2 players with coins venum next hand-ku. 50 or less coins irundha Refill pannunga.");
     renderGame();
     return;
   }
 
   if (isFirstHand) {
-    state.sbIndex = 0;
-    state.bbIndex = nextIndex(state.sbIndex, (p) => !p.folded);
+    state.sbIndex = state.players.findIndex((p) => p.coins > 0);
+    state.bbIndex = nextIndex(state.sbIndex, (p) => p.coins > 0);
   } else {
-    state.sbIndex = nextIndex(state.sbIndex, (p) => !p.folded);
-    state.bbIndex = nextIndex(state.sbIndex, (p) => !p.folded);
+    state.sbIndex = nextIndex(state.sbIndex, (p) => p.coins > 0);
+    state.bbIndex = nextIndex(state.sbIndex, (p) => p.coins > 0);
   }
 
-  const sbPaid = postBlind(state.sbIndex, state.sbAmount);
-  const bbPaid = postBlind(state.bbIndex, state.bbAmount);
+  const { sbPaid, bbPaid } = resetAndPostCurrentBlinds();
 
-  state.turnIndex = nextIndex(state.bbIndex, (p) => !p.folded && !p.allIn);
-  if (state.turnIndex === -1) {
+  if (state.turnIndex === -1 || state.players.filter((p) => !p.folded && !p.allIn).length === 0) {
     openWinnerModal();
     return;
   }
 
+  const sbName = state.players[state.sbIndex]?.name || "-";
+  const bbName = state.players[state.bbIndex]?.name || "-";
   logAction(
-    `New hand started (${BETTING_STAGES[0].name}). Blinds posted (SB: ${sbPaid}, BB: ${bbPaid}).`
+    `New hand started (${BETTING_STAGES[0].name}). SB: ${sbName} (${sbPaid}), BB: ${bbName} (${bbPaid}).`
   );
   renderGame();
 }
 
-function isBettingStreetComplete() {
-  const contenders = state.players.filter((p) => !p.folded && !p.allIn);
-  if (contenders.length === 0) return true;
-  return contenders.every((p) => p.actedThisStreet && p.roundBet === state.currentBet);
+function chooseBlindManually(role, playerIdx) {
+  if (state.handCompleted) return;
+  const target = state.players[playerIdx];
+  if (!target || target.coins === 0) {
+    alert("Coins irukkura player-ah mattum SB/BB choose panna mudiyum.");
+    return;
+  }
+
+  // Refund current hand bets so players can switch SB/BB cleanly at start of hand
+  state.players.forEach((p) => {
+    p.coins += p.roundBet;
+    p.roundBet = 0;
+    p.folded = p.coins === 0;
+    p.allIn = false;
+    p.actedThisStreet = false;
+  });
+
+  if (role === "SB") {
+    state.sbIndex = playerIdx;
+    if (state.bbIndex === playerIdx) {
+      state.bbIndex = nextIndex(playerIdx, (p) => p.coins > 0);
+    }
+  } else {
+    state.bbIndex = playerIdx;
+    if (state.sbIndex === playerIdx) {
+      state.sbIndex = nextIndex(playerIdx, (p) => p.coins > 0);
+    }
+  }
+
+  const { sbPaid, bbPaid } = resetAndPostCurrentBlinds();
+  logAction(
+    `Blinds updated: SB -> ${state.players[state.sbIndex].name} (${sbPaid}), BB -> ${state.players[state.bbIndex].name} (${bbPaid}).`
+  );
+  renderGame();
+}
+
+function isBettingRoundComplete() {
+  const canAct = state.players.filter((p) => !p.folded && !p.allIn);
+  if (canAct.length === 0) return true;
+  // Every active player must have acted at least once in this round AND matched the highest bet
+  return canAct.every((p) => p.actedThisStreet === true && p.roundBet === state.currentBet);
 }
 
 function moveToNextBettingStage() {
+  // After Round 4/4 (River), stop rotation and immediately open 2nd page Winner Popup
   if (state.stageIndex >= BETTING_STAGES.length - 1) {
-    logAction("5th card (River) betting mudinjiduchu! Winner popup open aagudhu.");
+    logAction("4th betting round (River) mudinjiduchu! Who is the Winner popup open aagudhu.");
     openWinnerModal();
     return;
   }
@@ -284,29 +331,32 @@ function moveToNextBettingStage() {
 
   const canActPlayers = state.players.filter((p) => !p.folded && !p.allIn);
   if (canActPlayers.length <= 1) {
-    logAction(`${BETTING_STAGES[state.stageIndex].name} — remaining players all-in. Moving to winner popup.`);
+    logAction(`${BETTING_STAGES[state.stageIndex].name} — all-in showdown. Opening Winner popup.`);
     openWinnerModal();
     return;
   }
 
-  const firstPostFlopTurn = nextIndex(state.sbIndex - 1, (p) => !p.folded && !p.allIn);
+  // Post-flop action starts with SB (or next active player left of dealer/SB)
+  const firstPostFlopTurn =
+    !state.players[state.sbIndex].folded && !state.players[state.sbIndex].allIn
+      ? state.sbIndex
+      : nextIndex(state.sbIndex, (p) => !p.folded && !p.allIn);
+
   state.turnIndex = firstPostFlopTurn !== -1 ? firstPostFlopTurn : 0;
 
-  logAction(`Next round: ${BETTING_STAGES[state.stageIndex].name} (${BETTING_STAGES[state.stageIndex].hint}).`);
+  logAction(`Next round: ${BETTING_STAGES[state.stageIndex].name} — ${BETTING_STAGES[state.stageIndex].hint}`);
   renderGame();
 }
 
 function advanceTurn() {
-  el.privateBlindBox.classList.add("hidden");
-
   const remaining = state.players.filter((p) => !p.folded);
   if (remaining.length <= 1) {
-    logAction(`${remaining[0]?.name || "Player"} won by fold! Winner popup open aagudhu.`);
+    logAction(`${remaining[0]?.name || "Player"} won! Opening Winner popup.`);
     openWinnerModal();
     return;
   }
 
-  if (isBettingStreetComplete()) {
+  if (isBettingRoundComplete()) {
     moveToNextBettingStage();
     return;
   }
@@ -331,7 +381,7 @@ function renderGame() {
   el.currentTurnName.textContent =
     !state.handCompleted && activePlayer
       ? `Player ${activePlayer.slotNumber}: ${activePlayer.name}`
-      : "Betting Paused (Select Winner)";
+      : "Round Complete — Select Winner";
   el.currentBetInfo.textContent = `Current Bet to Match: ${state.currentBet}`;
   el.controlPlayerName.textContent =
     !state.handCompleted && activePlayer
@@ -341,9 +391,26 @@ function renderGame() {
   el.playersBoard.innerHTML = state.players
     .map((p, idx) => {
       const isTurn = !state.handCompleted && idx === state.turnIndex && !p.folded;
+      const isSB = idx === state.sbIndex;
+      const isBB = idx === state.bbIndex;
+
+      let blindBadges = `<span class="pill-none">Player</span>`;
+      if (isSB && isBB) {
+        blindBadges = `<span class="blind-pill pill-sb">SB (${state.sbAmount})</span><span class="blind-pill pill-bb">BB (${state.bbAmount})</span>`;
+      } else if (isSB) {
+        blindBadges = `<span class="blind-pill pill-sb">SB (${state.sbAmount})</span>`;
+      } else if (isBB) {
+        blindBadges = `<span class="blind-pill pill-bb">BB (${state.bbAmount})</span>`;
+      }
+
       return `
         <div class="player-tile ${isTurn ? "active-turn" : ""} ${p.folded ? "folded" : ""}">
           <div class="player-name">P${p.slotNumber}: ${p.name}</div>
+          <div class="blind-row">${blindBadges}</div>
+          <div class="blind-choose-actions">
+            <button type="button" class="btn-tiny ${isSB ? "active-sb" : ""}" data-choose-role="SB" data-player-idx="${idx}">Set SB</button>
+            <button type="button" class="btn-tiny ${isBB ? "active-bb" : ""}" data-choose-role="BB" data-player-idx="${idx}">Set BB</button>
+          </div>
           <div class="player-coins">Coins: ${p.coins}</div>
           <div class="player-meta">
             Round Bet: ${p.roundBet} • ${p.folded ? "Folded" : p.allIn ? "All-In" : "In Hand"}
@@ -352,6 +419,14 @@ function renderGame() {
       `;
     })
     .join("");
+
+  el.playersBoard.querySelectorAll("[data-choose-role]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const role = btn.dataset.chooseRole;
+      const pIdx = Number(btn.dataset.playerIdx);
+      chooseBlindManually(role, pIdx);
+    });
+  });
 
   if (state.handCompleted || !activePlayer || activePlayer.folded || activePlayer.allIn) {
     [el.foldBtn, el.checkBtn, el.callBtn, el.allInBtn, el.raiseBtn, el.raiseRange, el.raiseInput].forEach(
@@ -432,22 +507,6 @@ el.startGameBtn.addEventListener("click", () => {
   el.setupScreen.classList.add("hidden");
   el.gameScreen.classList.remove("hidden");
   startHand(true);
-});
-
-el.peekBlindBtn.addEventListener("click", () => {
-  const p = state.players[state.turnIndex];
-  if (!p || state.handCompleted) return;
-  const idx = state.turnIndex;
-  let roleText = "You are neither Small Blind nor Big Blind this hand.";
-  if (idx === state.sbIndex && idx === state.bbIndex) {
-    roleText = "Private Info: You are Small Blind & Big Blind this hand.";
-  } else if (idx === state.sbIndex) {
-    roleText = `Private Info: You are Small Blind (${state.sbAmount}) this hand.`;
-  } else if (idx === state.bbIndex) {
-    roleText = `Private Info: You are Big Blind (${state.bbAmount}) this hand.`;
-  }
-  el.privateBlindBox.innerHTML = `<strong>${p.name} (Private):</strong> ${roleText}`;
-  el.privateBlindBox.classList.remove("hidden");
 });
 
 el.foldBtn.addEventListener("click", () => {
