@@ -57,9 +57,9 @@
           <strong id="potAmount" class="pot-value">0</strong>
         </div>
         <div class="stage-box">
-          <span class="label">Betting Stage</span>
-          <strong id="stageBadge" class="stage-badge">Pre-Flop (1/4)</strong>
-          <small id="stageHint">Deal 2 hole cards</small>
+          <span class="label">Betting Round</span>
+          <strong id="stageBadge" class="stage-badge">Round 1/4 • Pre-Flop</strong>
+          <small id="stageHint">2 hole cards dealt • Blinds posted</small>
         </div>
         <div class="turn-box">
           <span class="label">Current Turn</span>
@@ -67,14 +67,11 @@
           <small id="currentBetInfo">Current Bet: 0</small>
         </div>
         <div class="banner-actions">
-          <button id="peekBlindBtn" class="btn btn-outline">Private SB/BB Check</button>
           <button id="resetTableBtn" class="btn btn-danger-outline">Reset Table</button>
         </div>
       </div>
 
-      <div id="privateBlindBox" class="private-box hidden"></div>
-
-      <!-- Players List -->
+      <!-- Players List (SB & BB shown right below each name + self choose buttons) -->
       <div id="playersBoard" class="players-grid"></div>
 
       <!-- Betting Controls -->
@@ -117,14 +114,14 @@
     </section>
   </div>
 
-  <!-- Winner Selection Popup Page (Modal) -->
+  <!-- 2nd Page Popup: Winner Selection Modal -->
   <div id="winnerModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-header">
-        <span class="modal-tag">SHOWDOWN • BETTING COMPLETE</span>
-        <h2>Select Hand Winner</h2>
+        <span class="modal-tag">4 ROUNDS COMPLETE • SHOWDOWN</span>
+        <h2>Who is the Winner?</h2>
         <p class="hint">
-          Pot Coins: <strong id="modalPotAmount">0</strong> — Yaar indha hand-la win pannanga nu click pannunga.
+          Total Pot: <strong id="modalPotAmount">0</strong> coins — Win panna player-ah click pannunga.
         </p>
       </div>
 
